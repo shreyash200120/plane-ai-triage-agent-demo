@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plane — AI Issue Triage Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0D0E11;
+  --s1:#13151A;
+  --s2:#1C1F26;
+  --s3:#22262F;
+  --s4:#2A2F3A;
+  --border:rgba(255,255,255,0.06);
+  --border2:rgba(255,255,255,0.11);
+  --text:#E2E5EC;
+  --text2:#7C8494;
+  --text3:#454D5E;
+  --green:#3ECF8E;
+  --green-dim:rgba(62,207,142,0.08);
+  --green-border:rgba(62,207,142,0.2);
+  --orange:#F97316;
+  --orange-dim:rgba(249,115,22,0.08);
+  --orange-border:rgba(249,115,22,0.2);
+  --blue:#60A5FA;
+  --blue-dim:rgba(96,165,250,0.08);
+  --blue-border:rgba(96,165,250,0.2);
+  --purple:#A78BFA;
+  --purple-dim:rgba(167,139,250,0.08);
+  --purple-border:rgba(167,139,250,0.2);
+  --red:#F87171;
+  --red-dim:rgba(248,113,113,0.08);
+  --red-border:rgba(248,113,113,0.2);
+  --amber:#FBB040;
+  --amber-dim:rgba(251,176,64,0.08);
+  --amber-border:rgba(251,176,64,0.2);
+  --teal:#2DD4BF;
+  --teal-dim:rgba(45,212,191,0.08);
+  --teal-border:rgba(45,212,191,0.2);
+  --pink:#F472B6;
+  --pink-dim:rgba(244,114,182,0.08);
+  --pink-border:rgba(244,114,182,0.2);
+  --plane-green:#3ECF8E;
+  --mono:'JetBrains Mono',monospace;
+  --sans:'Inter',sans-serif;
+  --r:8px;--r-sm:5px;--r-lg:12px;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── PLANE TOPBAR ── */
+.topbar{height:44px;background:var(--s1);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:10px;flex-shrink:0;user-select:none;}
+.tb-logo{display:flex;align-items:center;gap:8px;padding-right:14px;border-right:1px solid var(--border);}
+.tb-logo svg{width:22px;height:22px;}
+.tb-logo-text{font-size:14px;font-weight:600;letter-spacing:-0.02em;}
+.tb-workspace{display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:var(--r-sm);cursor:pointer;font-size:13px;color:var(--text2);}
+.tb-workspace:hover{background:var(--s3);}
+.tb-ws-avatar{width:20px;height:20px;background:linear-gradient(135deg,#3ECF8E,#60A5FA);border-radius:4px;flex-shrink:0;}
+.tb-divider{color:var(--text3);font-size:12px;}
+.tb-project{font-size:13px;color:var(--text);font-weight:500;}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:6px;}
+.tb-btn{padding:4px 10px;border-radius:var(--r-sm);font-size:12px;font-family:var(--sans);font-weight:500;cursor:pointer;border:1px solid var(--border2);background:var(--s2);color:var(--text2);transition:all 0.12s;}
+.tb-btn:hover{background:var(--s3);color:var(--text);}
+.tb-btn-primary{background:var(--plane-green);border-color:var(--plane-green);color:#000;font-weight:600;}
+.tb-btn-primary:hover{background:#2EBF7E;}
+.tb-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#A78BFA,#60A5FA);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;cursor:pointer;}
+
+/* ── LAYOUT ── */
+.layout{display:flex;flex:1;overflow:hidden;}
+
+/* ── LEFT NAV ── */
+.leftnav{width:230px;background:var(--s1);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;}
+.ln-workspace{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;cursor:pointer;}
+.ln-workspace:hover{background:var(--s2);}
+.ln-ws-icon{width:28px;height:28px;background:linear-gradient(135deg,#3ECF8E,#2DD4BF);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#000;flex-shrink:0;}
+.ln-ws-name{font-size:13px;font-weight:500;}
+.ln-ws-plan{font-size:10px;color:var(--text3);font-family:var(--mono);}
+.ln-body{flex:1;overflow-y:auto;padding:8px 6px;}
+.ln-label{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);padding:6px 8px 3px;margin-top:4px;}
+.ln-item{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:var(--r-sm);font-size:13px;color:var(--text2);cursor:pointer;background:none;border:none;width:100%;text-align:left;font-family:var(--sans);transition:all 0.12s;}
+.ln-item:hover{background:var(--s3);color:var(--text);}
+.ln-item.active{background:var(--s3);color:var(--text);}
+.ln-item .li{font-size:13px;width:16px;text-align:center;flex-shrink:0;}
+.ln-item .lct{margin-left:auto;font-family:var(--mono);font-size:10px;background:var(--s4);padding:1px 5px;border-radius:3px;color:var(--text3);}
+.ln-item.active .lct{background:var(--green-dim);color:var(--green);}
+.ln-project-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+/* ── MAIN CONTENT ── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+/* page header */
+.page-hd{padding:12px 18px 0;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;border-bottom:1px solid var(--border);background:var(--s1);}
+.page-hd-left{display:flex;flex-direction:column;gap:2px;padding-bottom:12px;}
+.page-title{font-size:15px;font-weight:600;letter-spacing:-0.01em;display:flex;align-items:center;gap:8px;}
+.page-sub{font-size:12px;color:var(--text2);}
+.page-tabs{display:flex;gap:0;}
+.ptab{padding:10px 14px;font-size:13px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none;font-family:var(--sans);transition:all 0.12s;white-space:nowrap;}
+.ptab:hover{color:var(--text);}
+.ptab.active{color:var(--text);border-bottom-color:var(--plane-green);}
+.page-actions{display:flex;align-items:center;gap:7px;padding-bottom:12px;}
+
+/* filters bar */
+.filters-bar{padding:8px 18px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--s1);}
+.filter-btn{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:var(--r-sm);font-size:12px;color:var(--text2);cursor:pointer;background:var(--s2);border:1px solid var(--border);font-family:var(--sans);transition:all 0.12s;}
+.filter-btn:hover{border-color:var(--border2);color:var(--text);}
+.filter-btn.active{background:var(--green-dim);border-color:var(--green-border);color:var(--green);}
+
+/* ── SPLIT VIEW ── */
+.split{display:flex;flex:1;overflow:hidden;}
+
+/* issues panel */
+.issues-panel{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.ip-header{padding:10px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0;}
+.ip-title{font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:6px;}
+.ip-count{font-family:var(--mono);font-size:10px;background:var(--s3);padding:1px 6px;border-radius:3px;color:var(--text2);}
+.ip-body{flex:1;overflow-y:auto;padding:6px 0;}
+
+/* issue row */
+.issue-row{display:flex;align-items:center;gap:10px;padding:7px 18px;cursor:pointer;transition:background 0.1s;border-bottom:1px solid var(--border);}
+.issue-row:hover{background:var(--s2);}
+.issue-row.selected{background:var(--s2);border-left:2px solid var(--plane-green);}
+.ir-state{width:14px;height:14px;border-radius:50%;border:2px solid;flex-shrink:0;}
+.ir-id{font-family:var(--mono);font-size:10px;color:var(--text3);min-width:72px;flex-shrink:0;}
+.ir-title{flex:1;font-size:13px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ir-assignee{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;flex-shrink:0;}
+.ir-priority{font-size:11px;flex-shrink:0;}
+.ir-cycle{font-size:10.5px;font-family:var(--mono);color:var(--text3);flex-shrink:0;}
+.badge{font-family:var(--mono);font-size:9.5px;padding:2px 6px;border-radius:3px;white-space:nowrap;}
+.bg{background:var(--green-dim);color:var(--green);border:1px solid var(--green-border);}
+.bb{background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue-border);}
+.ba{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-border);}
+.br{background:var(--red-dim);color:var(--red);border:1px solid var(--red-border);}
+.bp{background:var(--purple-dim);color:var(--purple);border:1px solid var(--purple-border);}
+.bt{background:var(--teal-dim);color:var(--teal);border:1px solid var(--teal-border);}
+
+/* ── AI AGENT PANEL ── */
+.agent-panel{width:380px;border-left:1px solid var(--border);background:var(--s1);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+.ap-hd{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--s2);}
+.ap-title{font-size:13px;font-weight:500;display:flex;align-items:center;gap:7px;}
+.ap-badge{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:3px;background:var(--green-dim);color:var(--green);border:1px solid var(--green-border);}
+
+/* intake form */
+.intake-form{padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.if-label{font-size:10px;font-family:var(--mono);color:var(--text3);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.07em;}
+.if-input{width:100%;background:var(--s2);border:1px solid var(--border2);border-radius:var(--r-sm);padding:7px 10px;font-family:var(--sans);font-size:12.5px;color:var(--text);outline:none;transition:border-color 0.15s;resize:none;}
+.if-input:focus{border-color:var(--green-border);}
+.if-input::placeholder{color:var(--text3);}
+.if-row{display:flex;gap:7px;margin-top:7px;}
+.if-select{flex:1;background:var(--s2);border:1px solid var(--border);border-radius:var(--r-sm);padding:5px 8px;font-size:12px;color:var(--text);font-family:var(--sans);outline:none;}
+.if-select option{background:var(--s2);}
+.if-btn-row{display:flex;align-items:center;gap:6px;margin-top:8px;}
+.if-chips{display:flex;gap:5px;flex-wrap:wrap;flex:1;}
+.if-chip{font-size:11px;padding:3px 8px;border-radius:4px;background:var(--s3);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-family:var(--sans);transition:all 0.12s;}
+.if-chip:hover{border-color:var(--green-border);color:var(--green);}
+
+/* agent feed */
+.ap-feed{flex:1;overflow-y:auto;padding:10px 14px;}
+
+/* agent steps */
+.astep{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:8px;animation:fadeUp 0.2s ease both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.as-hd{display:flex;align-items:center;gap:7px;padding:7px 11px;background:var(--s3);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10.5px;color:var(--text2);}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.d-g{background:var(--green)}.d-b{background:var(--blue)}.d-o{background:var(--orange)}.d-p{background:var(--purple)}.d-r{background:var(--red)}.d-a{background:var(--amber)}.d-t{background:var(--teal)}.d-pk{background:var(--pink)}
+.d-pulse{animation:dp 1.1s infinite;}
+@keyframes dp{0%,100%{opacity:1}50%{opacity:0.15}}
+.as-body{padding:9px 11px;}
+.code{font-family:var(--mono);font-size:10px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);padding:7px 9px;color:var(--text2);white-space:pre-wrap;line-height:1.7;margin-bottom:6px;}
+.kw{color:var(--orange)}.str{color:var(--green)}.key{color:var(--blue)}.num{color:var(--amber)}
+.think{border-left:2px solid var(--purple-border);padding:5px 9px;font-size:11px;color:var(--text2);font-style:italic;line-height:1.7;margin-bottom:5px;}
+.rr{display:flex;align-items:center;gap:6px;padding:4px 7px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);font-size:10.5px;margin-top:3px;}
+.rl{color:var(--text3);font-family:var(--mono);font-size:9px;min-width:72px;}
+.rv{color:var(--text);font-weight:500;font-size:11px;}
+
+/* typing */
+.typing{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:8px 11px;display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:8px;}
+.td{width:4px;height:4px;border-radius:50%;background:var(--text3);animation:tdot 1.1s infinite;}
+.td:nth-child(2){animation-delay:.18s}.td:nth-child(3){animation-delay:.36s}
+@keyframes tdot{0%,80%,100%{transform:scale(0.6);opacity:0.4}40%{transform:scale(1);opacity:1}}
+
+/* summary */
+.summary{background:var(--green-dim);border:1px solid var(--green-border);border-radius:var(--r);padding:11px 13px;margin-bottom:8px;animation:fadeUp 0.2s ease both;}
+.sum-title{font-size:10.5px;font-family:var(--mono);color:var(--green);margin-bottom:7px;}
+.sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.sum-item .sl{font-size:9px;font-family:var(--mono);color:var(--text3);margin-bottom:1px;}
+.sum-item .sv{font-size:11.5px;font-weight:500;}
+.sum-foot{margin-top:7px;padding-top:6px;border-top:1px solid var(--green-border);font-size:9px;font-family:var(--mono);color:var(--text3);}
+
+/* pipeline tracker */
+.ps-panel{padding:10px 14px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.ps-title{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:7px;}
+.ps-list{display:flex;flex-direction:column;gap:2px;}
+.ps{display:flex;align-items:center;gap:6px;padding:3px 7px;border-radius:var(--r-sm);font-size:10.5px;font-family:var(--mono);color:var(--text3);transition:all 0.15s;}
+.ps.done{color:var(--green);background:var(--green-dim);}
+.ps.active{color:var(--orange);background:var(--orange-dim);}
+.ps-ch{width:11px;flex-shrink:0;}
+
+/* slack thread */
+.slack-msg{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;animation:fadeUp 0.2s ease both;}
+.slack-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.slack-icon{width:24px;height:24px;border-radius:5px;background:#4A154B;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+.slack-name{font-size:12px;font-weight:500;}
+.slack-time{font-size:10px;color:var(--text3);font-family:var(--mono);margin-left:auto;}
+.slack-body{font-size:12px;color:var(--text2);line-height:1.7;}
+.slack-body .mention{color:var(--blue);font-weight:500;}
+.slack-thread{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);}
+
+/* toast */
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--text);color:var(--bg);padding:7px 14px;border-radius:6px;font-size:12px;font-family:var(--mono);opacity:0;transition:opacity 0.15s,transform 0.15s;pointer-events:none;z-index:999;}
+
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--s4);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- PLANE TOPBAR -->
+<div class="topbar">
+  <div class="tb-logo">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7l10 5 10-5-10-5z" fill="#3ECF8E"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5" stroke="#3ECF8E" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <span class="tb-logo-text">Plane</span>
+  </div>
+  <div class="tb-workspace">
+    <div class="tb-ws-avatar"></div>
+    <span>Acme Corp</span>
+    <span style="font-size:10px;color:var(--text3);">▾</span>
+  </div>
+  <span class="tb-divider">/</span>
+  <span class="tb-project">Engineering · Sprint Q1</span>
+  <div class="tb-right">
+    <button class="tb-btn" onclick="showToast('Invite sent!')">⊕ Invite</button>
+    <button class="tb-btn" onclick="showToast('Settings opened')">⚙ Settings</button>
+    <button class="tb-btn tb-btn-primary" onclick="showToast('Opening Plane AI...')">✦ Plane AI</button>
+    <div class="tb-avatar" title="Shreyash Janbandhu">SJ</div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- LEFT NAV -->
+  <div class="leftnav">
+    <div class="ln-workspace">
+      <div class="ln-ws-icon">A</div>
+      <div>
+        <div class="ln-ws-name">Acme Corp</div>
+        <div class="ln-ws-plan">Business Plan</div>
+      </div>
+    </div>
+    <div class="ln-body">
+      <div class="ln-label">Workspace</div>
+      <button class="ln-item" onclick="showToast('Opening Home')"><span class="li">🏠</span> Home</button>
+      <button class="ln-item" onclick="showToast('Opening Notifications')"><span class="li">🔔</span> Notifications <span class="lct">4</span></button>
+      <button class="ln-item" onclick="showToast('Opening Initiatives')"><span class="li">🎯</span> Initiatives</button>
+
+      <div class="ln-label">Projects</div>
+      <button class="ln-item active" onclick=""><span class="ln-project-dot" style="background:var(--green);"></span> Engineering <span class="lct">12</span></button>
+      <button class="ln-item" onclick="showToast('Opening Design project')"><span class="ln-project-dot" style="background:var(--blue);"></span> Design <span class="lct">5</span></button>
+      <button class="ln-item" onclick="showToast('Opening Marketing project')"><span class="ln-project-dot" style="background:var(--purple);"></span> Marketing <span class="lct">3</span></button>
+      <button class="ln-item" onclick="showToast('Opening Platform project')"><span class="ln-project-dot" style="background:var(--amber);"></span> Platform <span class="lct">8</span></button>
+
+      <div class="ln-label">Engineering</div>
+      <button class="ln-item" onclick="showToast('Opening Issues')"><span class="li">⊞</span> Issues</button>
+      <button class="ln-item" onclick="showToast('Opening Cycles')"><span class="li">🔄</span> Cycles</button>
+      <button class="ln-item" onclick="showToast('Opening Modules')"><span class="li">📦</span> Modules</button>
+      <button class="ln-item" onclick="showToast('Opening Views')"><span class="li">👁</span> Views</button>
+      <button class="ln-item" onclick="showToast('Opening Pages / Wiki')"><span class="li">📄</span> Pages</button>
+
+      <div class="ln-label">AI</div>
+      <button class="ln-item active" onclick=""><span class="li" style="color:var(--green);">✦</span> <span style="color:var(--green);">AI Triage Agent</span> <span class="lct" style="background:var(--green-dim);color:var(--green);">live</span></button>
+      <button class="ln-item" onclick="showToast('MCP Server config')"><span class="li">🔗</span> MCP Server</button>
+      <button class="ln-item" onclick="showToast('Opening Agent Runs')"><span class="li">📋</span> Agent Runs <span class="lct">7</span></button>
+
+      <div style="margin-top:auto;padding:10px 8px 4px;">
+        <div style="padding:9px 10px;background:var(--s2);border:1px solid var(--border);border-radius:var(--r);font-size:11px;color:var(--text3);line-height:1.7;">
+          Built by <span style="color:var(--text2);">Shreyash Janbandhu</span><br>
+          M.Tech · IIIT Allahabad '26<br>
+          <a href="https://github.com/shreyash200120" target="_blank" style="color:var(--plane-green);text-decoration:none;">github.com/shreyash200120</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="page-hd">
+      <div class="page-hd-left">
+        <div class="page-title">
+          <span style="color:var(--green);font-size:16px;">✦</span>
+          AI Triage Agent
+          <span class="badge bg">live</span>
+        </div>
+        <div class="page-sub">Assign agents to triage, assign, and place issues automatically · @mention in Slack to trigger</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding-bottom:12px;">
+        <div class="page-tabs">
+          <button class="ptab active">Issues</button>
+          <button class="ptab" onclick="showToast('Opening Board view')">Board</button>
+          <button class="ptab" onclick="showToast('Opening Cycles')">Cycles</button>
+          <button class="ptab" onclick="showToast('Opening Agent Runs')">Agent Runs</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="filters-bar">
+      <button class="filter-btn active"><span style="font-size:10px;">✦</span> AI Triage · On</button>
+      <button class="filter-btn" onclick="showToast('Filter by priority')">Priority ▾</button>
+      <button class="filter-btn" onclick="showToast('Filter by assignee')">Assignee ▾</button>
+      <button class="filter-btn" onclick="showToast('Filter by cycle')">Cycle ▾</button>
+      <button class="filter-btn" onclick="showToast('Filter by label')">Label ▾</button>
+      <div style="margin-left:auto;display:flex;gap:6px;">
+        <button class="filter-btn" onclick="showToast('Grouping options')">Group ▾</button>
+        <button class="filter-btn" onclick="showToast('Display options')">Display ▾</button>
+      </div>
+    </div>
+
+    <div class="split">
+      <!-- ISSUES LIST -->
+      <div class="issues-panel">
+        <div class="ip-header">
+          <div class="ip-title">
+            All Issues
+            <span class="ip-count" id="issue-count">5</span>
+          </div>
+          <button class="tb-btn" onclick="showToast('Adding new issue')">+ Add issue</button>
+        </div>
+        <div class="ip-body" id="issues-list">
+
+          <!-- header rows -->
+          <div style="padding:5px 18px;font-size:10.5px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.07em;color:var(--text3);display:flex;align-items:center;gap:10px;background:var(--s1);border-bottom:1px solid var(--border);">
+            <span style="min-width:72px;">ID</span>
+            <span style="flex:1;">Title</span>
+            <span style="min-width:80px;">Assignee</span>
+            <span style="min-width:60px;">Priority</span>
+            <span style="min-width:70px;">Cycle</span>
+            <span style="min-width:60px;">Status</span>
+          </div>
+
+          <div class="issue-row" onclick="selectIssue(this)">
+            <div class="ir-state" style="border-color:var(--orange);background:var(--orange-dim);"></div>
+            <div class="ir-id">ENG-0041</div>
+            <div class="ir-title">Fix auth token refresh on expired sessions</div>
+            <div class="ir-assignee" style="background:var(--blue-dim);color:var(--blue);">AK</div>
+            <div class="ir-priority">🔴</div>
+            <div class="ir-cycle">Cycle 4</div>
+            <span class="badge ba">in progress</span>
+          </div>
+          <div class="issue-row" onclick="selectIssue(this)">
+            <div class="ir-state" style="border-color:var(--text3);"></div>
+            <div class="ir-id">ENG-0042</div>
+            <div class="ir-title">Dashboard charts not rendering on Firefox 120+</div>
+            <div class="ir-assignee" style="background:var(--purple-dim);color:var(--purple);">NR</div>
+            <div class="ir-priority">🟠</div>
+            <div class="ir-cycle">Cycle 4</div>
+            <span class="badge bb">todo</span>
+          </div>
+          <div class="issue-row" onclick="selectIssue(this)">
+            <div class="ir-state" style="border-color:var(--green);background:var(--green-dim);"></div>
+            <div class="ir-id">ENG-0043</div>
+            <div class="ir-title">Add dark mode support to settings panel</div>
+            <div class="ir-assignee" style="background:var(--teal-dim);color:var(--teal);">RS</div>
+            <div class="ir-priority">🟡</div>
+            <div class="ir-cycle">Cycle 5</div>
+            <span class="badge bg">done</span>
+          </div>
+          <div class="issue-row" onclick="selectIssue(this)">
+            <div class="ir-state" style="border-color:var(--red);background:var(--red-dim);"></div>
+            <div class="ir-id">ENG-0044</div>
+            <div class="ir-title">Memory leak in WebSocket connection pool</div>
+            <div class="ir-assignee" style="background:var(--amber-dim);color:var(--amber);">VP</div>
+            <div class="ir-priority">🔴</div>
+            <div class="ir-cycle">Cycle 4</div>
+            <span class="badge br">blocked</span>
+          </div>
+          <div class="issue-row" onclick="selectIssue(this)">
+            <div class="ir-state" style="border-color:var(--text3);"></div>
+            <div class="ir-id">ENG-0045</div>
+            <div class="ir-title">API rate limiter not resetting correctly after 60s</div>
+            <div class="ir-assignee" style="background:var(--pink-dim);color:var(--pink);">MS</div>
+            <div class="ir-priority">🟠</div>
+            <div class="ir-cycle">Backlog</div>
+            <span class="badge bb">todo</span>
+          </div>
+          <!-- new issues injected here -->
+          <div id="new-issues"></div>
+
+        </div>
+      </div>
+
+      <!-- AI AGENT PANEL -->
+      <div class="agent-panel">
+        <div class="ap-hd">
+          <div class="ap-title">
+            <span style="color:var(--plane-green);font-size:15px;">✦</span>
+            Plane AI · Triage Agent
+            <span class="ap-badge">● live</span>
+          </div>
+          <button class="tb-btn" style="font-size:11px;" onclick="resetDemo()">↺ Reset</button>
+        </div>
+
+        <!-- pipeline tracker -->
+        <div class="ps-panel">
+          <div class="ps-title">Agent Pipeline</div>
+          <div class="ps-list">
+            <div class="ps" id="p0"><span class="ps-ch">○</span>intake_listener</div>
+            <div class="ps" id="p1"><span class="ps-ch">○</span>duplicate_checker</div>
+            <div class="ps" id="p2"><span class="ps-ch">○</span>issue_classifier</div>
+            <div class="ps" id="p3"><span class="ps-ch">○</span>priority_scorer</div>
+            <div class="ps" id="p4"><span class="ps-ch">○</span>owner_assigner</div>
+            <div class="ps" id="p5"><span class="ps-ch">○</span>cycle_placer</div>
+            <div class="ps" id="p6"><span class="ps-ch">○</span>wiki_linker</div>
+            <div class="ps" id="p7"><span class="ps-ch">○</span>slack_syncer</div>
+          </div>
+        </div>
+
+        <!-- intake -->
+        <div class="intake-form">
+          <div class="if-label">New Issue · via Slack @mention or direct</div>
+          <textarea class="if-input" id="issue-input" rows="2" placeholder="Describe the issue or paste from Slack @Plane mention...">Payment webhook failing silently in production — Stripe events not being received since the latest deploy. Revenue impact.</textarea>
+          <div class="if-row">
+            <select class="if-select" id="source-select">
+              <option>via Slack @mention</option>
+              <option>via Email</option>
+              <option>Direct intake</option>
+              <option>via GitHub issue</option>
+            </select>
+            <select class="if-select" id="project-select">
+              <option>Engineering</option>
+              <option>Platform</option>
+              <option>Design</option>
+            </select>
+          </div>
+          <div class="if-btn-row">
+            <div class="if-chips">
+              <span class="if-chip" onclick="setIssue('Login page throwing 500 error for SSO users since morning deploy')">Auth bug</span>
+              <span class="if-chip" onclick="setIssue('Add CSV export feature to the analytics dashboard — high customer demand')">Feature req</span>
+              <span class="if-chip" onclick="setIssue('API response time degraded to 3.2s avg, SLA is 500ms')">Perf issue</span>
+              <span class="if-chip" onclick="setIssue('Update API docs for v2 endpoints, current docs are stale')">Docs update</span>
+            </div>
+            <button class="tb-btn tb-btn-primary" style="font-size:11.5px;flex-shrink:0;" onclick="runAgent()">▶ Triage</button>
+          </div>
+        </div>
+
+        <div class="ap-feed" id="feed">
+          <div style="text-align:center;padding:16px 0;font-size:11px;color:var(--text3);font-family:var(--mono);">Submit an issue to run the AI Triage Agent →</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const feed = document.getElementById('feed');
+let running = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = '1'; t.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(t._t);
+  t._t = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) translateY(12px)'; }, 2000);
+}
+
+function setIssue(txt) { document.getElementById('issue-input').value = txt; }
+
+function selectIssue(row) {
+  document.querySelectorAll('.issue-row').forEach(r => r.classList.remove('selected'));
+  row.classList.add('selected');
+}
+
+function setPs(i, state) {
+  const el = document.getElementById('p' + i);
+  el.className = 'ps ' + (state || '');
+  el.querySelector('.ps-ch').textContent = state === 'done' ? '✓' : state === 'active' ? '▶' : '○';
+}
+function resetPs() { for (let i = 0; i < 8; i++) setPs(i, ''); }
+
+function addEl(html) {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  feed.appendChild(d.firstElementChild || d);
+  feed.scrollTop = feed.scrollHeight;
+}
+function addTyping() {
+  const el = document.createElement('div');
+  el.id = 'typing'; el.className = 'typing';
+  el.innerHTML = '<div class="td"></div><div class="td"></div><div class="td"></div><span style="margin-left:4px;">agent running...</span>';
+  feed.appendChild(el); feed.scrollTop = feed.scrollHeight; return el;
+}
+function rmTyping() { const e = document.getElementById('typing'); if (e) e.remove(); }
+
+function resetDemo() {
+  feed.innerHTML = '<div style="text-align:center;padding:16px 0;font-size:11px;color:var(--text3);font-family:var(--mono);">Submit an issue to run the AI Triage Agent →</div>';
+  resetPs(); running = false;
+  document.getElementById('new-issues').innerHTML = '';
+  const cnt = document.getElementById('issue-count');
+  cnt.textContent = '5';
+}
+
+// presets
+const presets = {
+  payment: {
+    type: 'Bug', label: 'Critical Bug', priority: 'P0', priorityIcon: '🔴',
+    assignee: 'VP', assigneeColor: 'var(--amber)', assigneeBg: 'var(--amber-dim)',
+    cycle: 'Cycle 4 (active)', cycleReason: 'Revenue-impacting — auto-placed in active cycle',
+    wiki: 'WK-041: Stripe Webhook Setup · WK-028: Payment Integration Guide',
+    team: 'Backend · Vikram P.', duplicate: false,
+    slackReply: 'Triaged ✓ → ENG-{ID} · P0 Bug · Assigned: Vikram P. · Cycle 4 · Wiki linked'
+  },
+  auth: {
+    type: 'Bug', label: 'High Bug', priority: 'P1', priorityIcon: '🔴',
+    assignee: 'AK', assigneeColor: 'var(--blue)', assigneeBg: 'var(--blue-dim)',
+    cycle: 'Cycle 4 (active)', cycleReason: 'Auth bug affecting users — active cycle',
+    wiki: 'WK-019: SSO Integration · WK-033: Auth Flow Docs',
+    team: 'Auth · Arjun K.', duplicate: false,
+    slackReply: 'Triaged ✓ → ENG-{ID} · P1 Bug · Assigned: Arjun K. · Cycle 4 · Wiki linked'
+  },
+  feature: {
+    type: 'Feature', label: 'Feature Request', priority: 'P2', priorityIcon: '🟡',
+    assignee: 'NR', assigneeColor: 'var(--purple)', assigneeBg: 'var(--purple-dim)',
+    cycle: 'Cycle 5 (next)', cycleReason: 'Feature request — placed in next cycle',
+    wiki: 'WK-057: Analytics Module · WK-061: Export Feature Spec',
+    team: 'Frontend · Neha R.', duplicate: false,
+    slackReply: 'Triaged ✓ → ENG-{ID} · P2 Feature · Assigned: Neha R. · Cycle 5 · Wiki linked'
+  },
+  perf: {
+    type: 'Performance', label: 'Performance', priority: 'P1', priorityIcon: '🟠',
+    assignee: 'MS', assigneeColor: 'var(--pink)', assigneeBg: 'var(--pink-dim)',
+    cycle: 'Cycle 4 (active)', cycleReason: 'SLA breach — active cycle, urgent',
+    wiki: 'WK-012: API Performance SLAs · WK-039: DB Query Optimization',
+    team: 'Platform · Meera S.', duplicate: false,
+    slackReply: 'Triaged ✓ → ENG-{ID} · P1 Performance · Assigned: Meera S. · Cycle 4 · Wiki linked'
+  },
+  docs: {
+    type: 'Documentation', label: 'Docs Task', priority: 'P3', priorityIcon: '🟢',
+    assignee: 'RS', assigneeColor: 'var(--teal)', assigneeBg: 'var(--teal-dim)',
+    cycle: 'Backlog', cycleReason: 'Low-priority docs update — placed in backlog',
+    wiki: 'WK-002: API Documentation Guide · WK-045: v2 Endpoint Changes',
+    team: 'DevRel · Rohan S.', duplicate: false,
+    slackReply: 'Triaged ✓ → ENG-{ID} · P3 Docs · Assigned: Rohan S. · Backlog · Wiki linked'
+  }
+};
+
+function detectPreset(issue) {
+  if (/payment|stripe|webhook|revenue/i.test(issue)) return presets.payment;
+  if (/auth|login|sso|500|token/i.test(issue)) return presets.auth;
+  if (/feature|csv|export|add|request/i.test(issue)) return presets.feature;
+  if (/slow|latency|performance|sla|response time/i.test(issue)) return presets.perf;
+  if (/docs|document|api doc|stale/i.test(issue)) return presets.docs;
+  return presets.payment;
+}
+
+function issueIdShort(id) { return id.split('-')[2]; }
+
+async function runAgent() {
+  if (running) return;
+  running = true;
+  feed.innerHTML = '';
+  resetPs();
+
+  const issue = document.getElementById('issue-input').value || 'Issue reported';
+  const source = document.getElementById('source-select').value;
+  const p = detectPreset(issue);
+  const issueNum = Math.floor(Math.random() * 30 + 46);
+  const issueId = `ENG-0${issueNum}`;
+  const slackReply = p.slackReply.replace('{ID}', `0${issueNum}`);
+
+  // STEP 0: intake
+  setPs(0, 'active');
+  let t = addTyping(); await sleep(800); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-g d-pulse"></div>intake_listener · ${source}</div>
+    <div class="as-body">
+      <div class="code"><span class="kw">plane.intake</span>.receive({
+  <span class="key">source</span>: <span class="str">"${source}"</span>,
+  <span class="key">body</span>: <span class="str">"${issue.substring(0, 58)}…"</span>,
+  <span class="key">project</span>: <span class="str">"Engineering"</span>
+})</div>
+      <div class="rr"><span class="rl">source</span><span class="rv">${source}</span><span class="badge bb">received</span></div>
+      <div class="rr"><span class="rl">workspace</span><span class="rv">Acme Corp · Engineering</span><span class="badge bg">matched</span></div>
+      <div class="rr"><span class="rl">intake_id</span><span class="rv">INT-${Math.floor(Math.random()*900+100)}</span><span class="badge bt">created</span></div>
+    </div>
+  </div>`);
+  setPs(0, 'done'); await sleep(200);
+
+  // STEP 1: duplicate check
+  setPs(1, 'active');
+  t = addTyping(); await sleep(850); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-p"></div>duplicate_checker · semantic similarity scan</div>
+    <div class="as-body">
+      <div class="think">Running embedding similarity search across 45 existing issues in Engineering workspace. Threshold: 0.88.</div>
+      <div class="rr"><span class="rl">issues_scanned</span><span class="rv">45 open issues</span><span class="badge bb">scanned</span></div>
+      <div class="rr"><span class="rl">top_similarity</span><span class="rv">0.61 — below threshold</span><span class="badge bg">no duplicate</span></div>
+      <div class="rr"><span class="rl">verdict</span><span class="rv">Unique issue — proceed to triage</span><span class="badge bg">✓ clear</span></div>
+    </div>
+  </div>`);
+  setPs(1, 'done'); await sleep(200);
+
+  // STEP 2: classifier
+  setPs(2, 'active');
+  t = addTyping(); await sleep(750); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-b"></div>issue_classifier · Plane AI NLP</div>
+    <div class="as-body">
+      <div class="code"><span class="kw">plane.ai.classify</span>({
+  <span class="key">text</span>: <span class="str">"${issue.substring(0, 50)}…"</span>,
+  <span class="key">categories</span>: [<span class="str">"Bug"</span>, <span class="str">"Feature"</span>, <span class="str">"Improvement"</span>, <span class="str">"Performance"</span>, <span class="str">"Docs"</span>]
+})</div>
+      <div class="rr"><span class="rl">type</span><span class="rv">${p.type}</span><span class="badge bb">classified</span></div>
+      <div class="rr"><span class="rl">label</span><span class="rv">${p.label}</span><span class="badge bg">applied</span></div>
+      <div class="rr"><span class="rl">confidence</span><span class="rv">94.8%</span><span class="badge bg">high</span></div>
+    </div>
+  </div>`);
+  setPs(2, 'done'); await sleep(200);
+
+  // STEP 3: priority
+  setPs(3, 'active');
+  t = addTyping(); await sleep(700); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-r"></div>priority_scorer · workspace rules engine</div>
+    <div class="as-body">
+      <div class="think">Scoring against workspace priority rules: SLA impact, affected users, revenue signal, keyword patterns.</div>
+      <div class="rr"><span class="rl">priority</span><span class="rv">${p.priority} ${p.priorityIcon}</span><span class="badge ${p.priority === 'P0' || p.priority === 'P1' ? 'br' : p.priority === 'P2' ? 'ba' : 'bg'}">${p.priority}</span></div>
+      <div class="rr"><span class="rl">score</span><span class="rv">${p.priority === 'P0' ? '9.8' : p.priority === 'P1' ? '8.2' : p.priority === 'P2' ? '5.4' : '2.1'} / 10</span><span class="badge ${p.priority === 'P0' || p.priority === 'P1' ? 'br' : 'ba'}">computed</span></div>
+      <div class="rr"><span class="rl">sla</span><span class="rv">${p.priority === 'P0' ? '4 hours' : p.priority === 'P1' ? '24 hours' : p.priority === 'P2' ? '3 days' : '1 week'}</span><span class="badge ba">set</span></div>
+    </div>
+  </div>`);
+  setPs(3, 'done'); await sleep(200);
+
+  // STEP 4: owner
+  setPs(4, 'active');
+  t = addTyping(); await sleep(700); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-a"></div>owner_assigner · workload balancing</div>
+    <div class="as-body">
+      <div class="code"><span class="kw">plane.agent</span>.assign({
+  <span class="key">type</span>: <span class="str">"${p.type}"</span>,
+  <span class="key">priority</span>: <span class="str">"${p.priority}"</span>,
+  <span class="key">strategy</span>: <span class="str">"skill_match + load_balance"</span>
+})</div>
+      <div class="rr"><span class="rl">assigned_to</span><span class="rv">${p.team}</span><span class="badge bg">assigned</span></div>
+      <div class="rr"><span class="rl">current_load</span><span class="rv">3 open issues (lowest in team)</span><span class="badge bg">balanced</span></div>
+      <div class="rr"><span class="rl">notified</span><span class="rv">In-app + Slack DM sent</span><span class="badge bt">done</span></div>
+    </div>
+  </div>`);
+  setPs(4, 'done'); await sleep(200);
+
+  // STEP 5: cycle placer
+  setPs(5, 'active');
+  t = addTyping(); await sleep(750); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-t"></div>cycle_placer · sprint allocation</div>
+    <div class="as-body">
+      <div class="think">${p.cycleReason}.</div>
+      <div class="rr"><span class="rl">placed_in</span><span class="rv">${p.cycle}</span><span class="badge ${p.cycle.includes('active') ? 'ba' : p.cycle === 'Backlog' ? 'bb' : 'bg'}">placed</span></div>
+      <div class="rr"><span class="rl">cycle_status</span><span class="rv">${p.cycle.includes('active') ? 'Active — 6 days remaining' : p.cycle === 'Backlog' ? 'Backlog — no active cycle' : 'Upcoming — starts in 8 days'}</span></div>
+      <div class="rr"><span class="rl">issue_id</span><span class="rv">${issueId} created</span><span class="badge bg">✓</span></div>
+    </div>
+  </div>`);
+  setPs(5, 'done'); await sleep(200);
+
+  // STEP 6: wiki linker
+  setPs(6, 'active');
+  t = addTyping(); await sleep(800); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-pk"></div>wiki_linker · Pages semantic search</div>
+    <div class="as-body">
+      <div class="code"><span class="kw">plane.pages</span>.semanticSearch({
+  <span class="key">query</span>: <span class="str">"${issue.substring(0, 40)}…"</span>,
+  <span class="key">workspace</span>: <span class="str">"acme-corp"</span>,
+  <span class="key">top_k</span>: <span class="num">2</span>
+})</div>
+      <div class="rr"><span class="rl">wiki_linked</span><span class="rv">${p.wiki.split('·')[0].trim()}</span><span class="badge bg">linked</span></div>
+      <div class="rr"><span class="rl">also_linked</span><span class="rv">${p.wiki.split('·')[1]?.trim() || 'No additional pages'}</span><span class="badge bg">linked</span></div>
+      <div class="rr"><span class="rl">context</span><span class="rv">Docs embedded in issue description</span><span class="badge bt">done</span></div>
+    </div>
+  </div>`);
+  setPs(6, 'done'); await sleep(200);
+
+  // STEP 7: slack syncer
+  setPs(7, 'active');
+  t = addTyping(); await sleep(700); t.remove();
+  addEl(`<div class="astep">
+    <div class="as-hd"><div class="dot d-g"></div>slack_syncer · thread reply + bi-directional sync</div>
+    <div class="as-body">
+      <div class="code"><span class="kw">plane.slack</span>.replyThread({
+  <span class="key">channel</span>: <span class="str">"#engineering"</span>,
+  <span class="key">issue_id</span>: <span class="str">"${issueId}"</span>,
+  <span class="key">message</span>: <span class="str">"${slackReply}"</span>
+})</div>
+      <div class="rr"><span class="rl">thread_reply</span><span class="rv">Posted to originating Slack thread</span><span class="badge bg">sent</span></div>
+      <div class="rr"><span class="rl">sync_mode</span><span class="rv">Bidirectional — Slack ↔ Plane issue</span><span class="badge bt">active</span></div>
+      <div class="rr"><span class="rl">future_updates</span><span class="rv">Status changes will sync back to Slack</span><span class="badge bp">enabled</span></div>
+    </div>
+  </div>`);
+
+  // Show slack message
+  addEl(`<div class="slack-msg">
+    <div class="slack-hd">
+      <div class="slack-icon">💬</div>
+      <div>
+        <div class="slack-name">#engineering</div>
+      </div>
+      <div class="slack-time">just now</div>
+    </div>
+    <div class="slack-body"><span class="mention">@Plane AI</span> replied in thread:<br>✦ <strong>${slackReply}</strong></div>
+    <div class="slack-thread">🔗 Synced · Comments on ${issueId} will appear here automatically</div>
+  </div>`);
+
+  setPs(7, 'done');
+
+  // Add new issue to list
+  const newIssues = document.getElementById('new-issues');
+  const row = document.createElement('div');
+  row.className = 'issue-row';
+  row.style.animation = 'fadeUp 0.3s ease both';
+  row.style.borderLeft = '2px solid var(--plane-green)';
+  row.innerHTML = `
+    <div class="ir-state" style="border-color:var(--green);background:var(--green-dim);box-shadow:0 0 6px rgba(62,207,142,0.3);"></div>
+    <div class="ir-id" style="color:var(--green);">${issueId}</div>
+    <div class="ir-title" style="color:var(--green);">${issue.substring(0, 52)}… <span style="font-size:10px;color:var(--green);font-family:var(--mono);">✦ AI triaged</span></div>
+    <div class="ir-assignee" style="background:${p.assigneeBg};color:${p.assigneeColor};">${p.assignee}</div>
+    <div class="ir-priority">${p.priorityIcon}</div>
+    <div class="ir-cycle">${p.cycle.split(' ')[0]} ${p.cycle.split(' ')[1] || ''}</div>
+    <span class="badge bb">todo</span>`;
+  row.onclick = function(){ selectIssue(this); };
+  newIssues.appendChild(row);
+
+  // update count
+  const cnt = document.getElementById('issue-count');
+  cnt.textContent = parseInt(cnt.textContent) + 1;
+
+  await sleep(300);
+  addEl(`<div class="summary">
+    <div class="sum-title">✦ AI Triage Agent · 8 steps completed</div>
+    <div class="sum-grid">
+      <div class="sum-item"><div class="sl">Issue ID</div><div class="sv">${issueId}</div></div>
+      <div class="sum-item"><div class="sl">Type</div><div class="sv">${p.type}</div></div>
+      <div class="sum-item"><div class="sl">Priority</div><div class="sv">${p.priority} ${p.priorityIcon}</div></div>
+      <div class="sum-item"><div class="sl">Assigned to</div><div class="sv">${p.team.split('·')[1]?.trim()}</div></div>
+      <div class="sum-item"><div class="sl">Cycle</div><div class="sv">${p.cycle}</div></div>
+      <div class="sum-item"><div class="sl">Wiki pages</div><div class="sv">2 linked</div></div>
+    </div>
+    <div class="sum-foot">8 agent steps · intake → dedup → classify → priority → assign → cycle → wiki → slack · built on Plane AI · github.com/shreyash200120</div>
+  </div>`);
+
+  running = false;
+}
+
+setTimeout(runAgent, 600);
+</script>
+</body>
+</html>
